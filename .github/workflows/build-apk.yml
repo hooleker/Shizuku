@@ -1,0 +1,62 @@
+
+name: Build Shizuku APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 下载源码
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 2. 下载 Git Submodules
+      - name: Checkout submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+      # 3. 安装 JDK 21
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # 4. 安装 Android SDK、NDK 和 CMake
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;29.0.13113456
+            cmake;3.31.0
+
+      # 5. 配置 Gradle 缓存
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # 6. 编译 Debug 和 Release
+      - name: Build APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :manager:assemble
+
+      # 7. 上传 APK
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Shizuku-APKs
+          path: manager/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          compression-level: 0
